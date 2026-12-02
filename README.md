@@ -1,6 +1,16 @@
 # Mosaic Planner
 
+**[Try it in your browser](https://jere-myyrylainen.github.io/mosaicplanner/)**
+
 Mosaic Planner is an offline browser app for designing mosaics. Open `index.html` in a modern browser. The app requires no installation, server, or internet connection.
+
+## How this was built
+
+I built Mosaic Planner with AI coding agents (Codex and Claude Code), with each change going through a branch and a pull request that I review and merge. My work is in giving the agents the context and guardrails they need to change the code safely:
+
+- [AGENTS.md](AGENTS.md) sets the workflow, conventions, and invariants every agent follows, and [docs/agents/](docs/agents/) holds a guide for each feature area with its invariants, current design, and checks to run.
+- [`.orchestrator/`](.orchestrator/) configures a multi-agent workflow with confirmation gates and a limit on review rounds.
+- [`tests/`](tests/) uses only Node built-in modules and runs in [GitHub Actions](.github/workflows/tests.yml) on every pull request. Besides the geometry and project-file tests, the checks enforce the agent rules themselves: immutable undo snapshots, iOS 12 compatibility for the viewer, complete Finnish and English text, cache version bumps, and guides that only name code that still exists.
 
 To serve the project folder locally, run `python3 -m http.server 8765 --bind 127.0.0.1` in the folder and open `http://127.0.0.1:8765` in your browser.
 
