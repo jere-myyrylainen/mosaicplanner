@@ -6,7 +6,7 @@ Mosaic Planner is an offline mosaic editor written in plain JavaScript, HTML, CS
 
 1. Start every change request, including documentation updates, by creating a new branch from the latest `origin/main`.
 2. After verifying the changes, commit them and push the branch to GitHub automatically as part of the task.
-3. Open a pull request targeting `main` and include its GitHub link in the handoff to the requester.
+3. Open a pull request targeting `main` and include its GitHub link in the handoff to the requester. Write the description to follow `.github/pull_request_template.md`.
 4. The requester approves the pull request and merges it into `main`. GitHub Pages automatically publishes the merged changes.
 
 ## Run and verify
@@ -17,12 +17,15 @@ Mosaic Planner is an offline mosaic editor written in plain JavaScript, HTML, CS
   - `i18n-messages`: every message has Finnish and English text with the same placeholders, and every literal key in the pages and scripts exists.
   - `snapshot-immutability`: model operations leave deep-frozen project snapshots unchanged.
   - `cache-versions`: see the cache version rule under Working conventions.
+  - `fixtures`: every project in `tests/fixtures/` opens with `readProject`, round-trips through JSON, and passes the placement checks. The older-format fixture gets the documented defaults.
+  - `docs-references`: the code identifiers, file paths, and links named in this file and in `docs/agents/` exist. Fix a stale name in the guide when you rename code.
 - When you change `geometry.js`, add or extend a Node test in `tests/` that covers the new or corrected behavior. Load the model with `require('../geometry.js')`. Add each new model operation that receives a project or pieces to `tests/snapshot-immutability.test.cjs`.
 - For local HTTP testing, run `python3 -m http.server 8765 --bind 127.0.0.1` from the repository root and open `http://127.0.0.1:8765/`.
-- Exercise changed behavior in the browser through the relevant editor or viewer controls. Use the feature checks below to choose cases that cover the change. If a browser check is unavailable, report what was verified and what remains unverified.
+- Exercise changed behavior in the browser through the relevant editor or viewer controls. In each guide you touch, do every item under **Check changes** → **Always**, plus each item under **When relevant** whose condition matches your change. The fixtures in `tests/fixtures/` provide projects for these checks. If a browser check is unavailable, report what was verified and what remains unverified in the pull request.
 
 ## Working conventions
 
+- Each guide lists **Invariants** and **Current design**. An invariant protects saved data, older files, undo and immutability, the iOS 12 viewer, or the shared reader, and changing one needs an explicit decision from the requester. Current design describes the interface and layout as they are now; change it when the request asks for it, update the guide in the same pull request, and replace the rule that the redesign supersedes instead of adding a new rule beside it.
 - Read the relevant feature guides before changing their code. Update the corresponding guide when a change affects behavior, saved data, or a compatibility requirement.
 - Keep the runtime dependency-free and preserve direct opening of the editor and its local file workflow. Tests and checks use only Node built-in modules, so do not add a `package.json` or npm dependencies. Reuse the plain scripts and existing SVG layers.
 - Keep reusable geometry and project validation in `geometry.js` and shared SVG rendering in `board-renderer.js`. Keep editor interactions in `editor.js`. Scripts loaded by `viewer.html`, including shared scripts, target Safari on iOS 12.
