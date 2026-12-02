@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "name": "Fixture: older format",
+  "board": {
+    "shape": "rectangle",
+    "width": 80,
+    "height": 60,
+    "radius": 0
+  },
+  "seam": 2,
+  "grid": {
+    "visible": true,
+    "size": 10,
+    "weight": 0.2,
+    "snap": false
+  },
+  "tiles": [
+    {
+      "id": "a",
+      "name": "Square",
+      "shape": "rectangle",
+      "width": 10,
+      "height": 10,
+      "color": "#285b52"
+    },
+    {
+      "id": "b",
+      "name": "Disc",
+      "shape": "circle",
+      "width": 10,
+      "height": 10,
+      "color": "#e5ca9e"
+    },
+    {
+      "id": "c",
+      "name": "Triangle",
+      "shape": "equilateral",
+      "width": 10,
+      "height": 8.660254037844386,
+      "color": "#bb684e"
+    }
+  ],
+  "pieces": [
+    {
+      "id": "a1",
+      "tileId": "a",
+      "x": -20,
+      "y": 0,
+      "angle": 0
+    },
+    {
+      "id": "a2",
+      "tileId": "a",
+      "x": -8,
+      "y": 0,
+      "angle": 0
+    },
+    {
+      "id": "b1",
+      "tileId": "b",
+      "x": 6,
+      "y": 0,
+      "angle": 0
+    },
+    {
+      "id": "c1",
+      "tileId": "c",
+      "x": 20,
+      "y": 0,
+      "angle": 0
+    },
+    {
+      "id": "a3",
+      "tileId": "a",
+      "x": 0,
+      "y": 14,
+      "angle": 45
+    }
+  ]
+}
