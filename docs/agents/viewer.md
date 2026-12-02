@@ -13,4 +13,5 @@
 ## Check changes
 
 - Open a saved file with grout, a reference image, and custom guides. Compare visible layers with the editor and try an invalid file and a same-origin project link.
+- Run `node tests/viewer-ios12-syntax.test.cjs`. It rejects known iOS 12 incompatibilities but does not replace a device test.
 - Check zoom and fit in a narrow viewport. Record the actual browser used for testing, especially when an iOS 12 device is unavailable.
