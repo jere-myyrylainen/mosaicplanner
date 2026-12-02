@@ -1,0 +1,22 @@
+{
+  "base_branch": "main",
+  "branch_prefix": "feature/",
+  "commands": {
+    "lint": "",
+    "typecheck": "",
+    "build": "",
+    "test": "git fetch origin main && BASE_REF=origin/main node tests/run-all.cjs"
+  },
+  "confirm_gates": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "max_review_rounds": 3,
+  "pr_draft": false,
+  "commit_runs": false
+}
