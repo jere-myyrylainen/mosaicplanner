@@ -1,0 +1,30 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run all checks
+        if: github.event_name != 'pull_request'
+        run: node tests/run-all.cjs
+
+      - name: Run all checks and require cache version bumps
+        if: github.event_name == 'pull_request'
+        run: |
+          BASE_REF="$(git merge-base "origin/${{ github.base_ref }}" HEAD)" node tests/run-all.cjs

@@ -11,18 +11,24 @@ Mosaic Planner is an offline mosaic editor written in plain JavaScript, HTML, CS
 
 ## Run and verify
 
+- Run `BASE_REF=origin/main node tests/run-all.cjs` before every commit. It syntax-checks every root script and runs every `tests/*.test.cjs`. Fetch `origin/main` first so the version check compares against current `main`. GitHub Actions runs the same checks on each pull request. Do not open or hand off a pull request with a failing check.
+- The suite enforces these rules:
+  - `viewer-ios12-syntax`: scripts loaded by `viewer.html` avoid syntax and APIs missing from Safari on iOS 12. `node --check` alone accepts newer syntax.
+  - `i18n-messages`: every message has Finnish and English text with the same placeholders, and every literal key in the pages and scripts exists.
+  - `snapshot-immutability`: model operations leave deep-frozen project snapshots unchanged.
+  - `cache-versions`: see the cache version rule under Working conventions.
+- When you change `geometry.js`, add or extend a Node test in `tests/` that covers the new or corrected behavior. Load the model with `require('../geometry.js')`. Add each new model operation that receives a project or pieces to `tests/snapshot-immutability.test.cjs`.
 - For local HTTP testing, run `python3 -m http.server 8765 --bind 127.0.0.1` from the repository root and open `http://127.0.0.1:8765/`.
-- Check each changed script with `node --check path/to/script.js`. For model checks, load `require('./geometry.js')` from Node at the repository root.
-- Run `node tests/tile-snapping.test.cjs` after changing tile snapping.
 - Exercise changed behavior in the browser through the relevant editor or viewer controls. Use the feature checks below to choose cases that cover the change. If a browser check is unavailable, report what was verified and what remains unverified.
 
 ## Working conventions
 
 - Read the relevant feature guides before changing their code. Update the corresponding guide when a change affects behavior, saved data, or a compatibility requirement.
-- Keep the runtime dependency-free and preserve direct opening of the editor and its local file workflow. Reuse the plain scripts and existing SVG layers.
+- Keep the runtime dependency-free and preserve direct opening of the editor and its local file workflow. Tests and checks use only Node built-in modules, so do not add a `package.json` or npm dependencies. Reuse the plain scripts and existing SVG layers.
 - Keep reusable geometry and project validation in `geometry.js` and shared SVG rendering in `board-renderer.js`. Keep editor interactions in `editor.js`. Scripts loaded by `viewer.html`, including shared scripts, target Safari on iOS 12.
 - Use millimetres for project dimensions and coordinates, degrees for tile rotation, and CSS pixels for pointer tolerances. Convert coordinates at the editor boundary.
-- Commit each completed editor action through `commit(next)`. Create new snapshots and copy modified collections or objects so undo, redo, and autosave see consistent project state.
+- `index.html` and `viewer.html` load every local script and stylesheet with a `?v=N` cache version so browsers fetch new copies after GitHub Pages publishes a change. When you change a loaded file, increase its version by one in every page that loads it. A file loaded by both pages uses the same version in both. Add `?v=1` to a newly loaded file. `tests/cache-versions.test.cjs` enforces this when `BASE_REF` is set.
+- Commit each completed editor action through `commit(next)`. `commit` ignores a `next` that is the current `project` object, so an in-place change followed by `commit(project)` is lost from undo without an error. Create new snapshots and copy modified collections or objects so undo, redo, and autosave see consistent project state.
 - Supply Finnish and English for new interface text, including accessible names and feedback. Keep user-supplied names and tags independent of the interface language.
 
 ## Feature guides
