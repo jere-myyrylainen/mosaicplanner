@@ -34,6 +34,7 @@
     worktableGrout: byId('worktable-grout-layer'),
     guides: byId('guide-layer'),
     rulers: byId('ruler-layer'),
+    mirror: byId('mirror-layer'),
     preview: byId('preview-layer')
   };
   const boardView = {
@@ -60,6 +61,7 @@
   const tileHeightInput = byId('tile-height');
   const triangleAngle = byId('tile-apex-angle');
   const drawRotation = byId('draw-rotation');
+  const mirrorTools = byId('mirror-tools');
   const drawAngleInput = byId('draw-angle');
   const selectedAngleInput = byId('selected-angle');
   const seamWidthInput = byId('seam-width');
@@ -105,6 +107,7 @@
   let guideMode = 'guideLine';
   let creatingProject = false;
   let drawAngle = 0;
+  let mirror = { x: false, y: false };
   let drawHover;
   let pointerHover;
   let previewView = boardView;
@@ -1018,6 +1021,7 @@
     renderLibrary();
     renderSelection();
     renderWorktablePanel();
+    renderMirrorControls();
     renderView();
     byId('undo').disabled = past.length === 0;
     byId('redo').disabled = future.length === 0;
@@ -1066,7 +1070,27 @@
     hint.textContent = t(tool + 'Hint');
     hint.hidden = showRotation;
     if (drawRotation) drawRotation.hidden = !showRotation;
+    renderMirrorControls();
     renderClipboardControls();
+  }
+
+  function renderMirrorControls() {
+    const visible = tileTools.has(tool);
+    mirrorTools.hidden = !visible;
+    byId('mirror-x').setAttribute('aria-pressed', String(mirror.x));
+    byId('mirror-y').setAttribute('aria-pressed', String(mirror.y));
+    const { width, height } = project.board;
+    const lines = [];
+    if (visible && mirror.x) lines.push({ x1: 0, y1: -height / 2, x2: 0, y2: height / 2 });
+    if (visible && mirror.y) lines.push({ x1: -width / 2, y1: 0, x2: width / 2, y2: 0 });
+    layers.mirror.replaceChildren(...lines.map(line => svgElement('line', { ...line, class: 'mirror-line' })));
+  }
+
+  function toggleMirror(axis) {
+    mirror = { ...mirror, [axis]: !mirror[axis] };
+    cancelPendingDrawing();
+    renderMirrorControls();
+    if (drawHover) previewDrawPlacement(surfacePoint(drawHover, drawHover.view));
   }
 
   function renderSubtoolRail(name, visible) {
@@ -1481,14 +1505,55 @@
     return { tileId: tile.id, x: center.x, y: center.y, angle, ...Model.seamOverrides(tile) };
   }
 
+  function mirroring() {
+    return mirror.x || mirror.y;
+  }
+
+  // Mirror copies reflect across the board's centre lines. Pieces on the worktable are not mirrored.
+  function mirroredGeometries(index, piece) {
+    if (!mirroring() || Model.isOnWorktable(index.worktable, piece)) return [index.geometry(piece)];
+    return Model.mirrorPieces(index.tileTypes.get(piece.tileId), piece, mirror).map(copy => index.geometry(copy));
+  }
+
+  function mirrorGroupAccepts(index) {
+    return geometry => index.acceptsGroup(mirroredGeometries(index, geometry.piece));
+  }
+
+  function onMirrorLine(piece) {
+    if (!mirroring() || Model.isOnWorktable(placementIndex.worktable, piece)) return;
+    const limit = snapDistance();
+    const x = mirror.x && Math.abs(piece.x) <= limit ? 0 : piece.x;
+    const y = mirror.y && Math.abs(piece.y) <= limit ? 0 : piece.y;
+    if (x !== piece.x || y !== piece.y) return { ...piece, x, y };
+  }
+
+  // Resolve a placement whose acceptance covers the whole mirror group. Near a mirror line,
+  // fall back to centring the tile on the line, where a symmetric tile is its own reflection.
+  function mirroredCandidate(piece, index, accepts, useSnapping = true) {
+    const geometry = useSnapping ? snappedGeometry(piece, placementIndex, accepts) : index.geometry(piece);
+    if (accepts(geometry)) return { geometry, accepted: true };
+    if (useSnapping) {
+      for (const option of [geometry.piece, piece]) {
+        const centred = onMirrorLine(option);
+        const candidate = centred && index.geometry(centred);
+        if (candidate && accepts(candidate)) return { geometry: candidate, accepted: true };
+      }
+    }
+    return { geometry, accepted: false };
+  }
+
   function placeCandidate(action, point, useSnapping) {
     if (action.placed.length >= action.limit || !belongsToView(point, previewView)) return;
     const candidate = pieceAt(point, action.tile, action.angle);
-    const geometry = useSnapping ?
-      snappedGeometry(candidate, placementIndex, target => action.index.accepts(target)) : action.index.geometry(candidate);
-    if (!action.index.accepts(geometry)) return;
-    action.index.add(geometry);
-    action.placed.push(geometry.piece);
+    const { geometry, accepted } = mirroredCandidate(candidate, action.index, mirrorGroupAccepts(action.index), useSnapping);
+    if (!accepted) return;
+    const group = mirroredGeometries(action.index, geometry.piece);
+    if (action.placed.length + group.length > action.limit) return;
+    // Add the copies first so the last placed piece is the one under the pointer.
+    for (const member of group.reverse()) {
+      action.index.add(member);
+      action.placed.push(member.piece);
+    }
   }
 
   function placementAction(tile, { angle = 0, limit = Model.MAX_STROKE } = {}) {
@@ -1512,7 +1577,7 @@
     return pieceShape(piece, tile, { class: 'preview-piece', fill: tile.color, ...groutStroke(piece, project) });
   }
 
-  function previewPieces(pieces, tile, { path, blocked } = {}) {
+  function previewPieces(pieces, tile, { path, blocked = [] } = {}) {
     const fragment = document.createDocumentFragment();
     if (path && path.length > 1) {
       fragment.append(svgElement('polyline', {
@@ -1522,7 +1587,7 @@
     for (const piece of pieces.slice(0, 350)) {
       fragment.append(placementPreview(piece, tile));
     }
-    if (blocked) fragment.append(pieceShape(blocked, tile, { class: 'blocked-preview' }));
+    for (const piece of blocked) fragment.append(pieceShape(piece, tile, { class: 'blocked-preview' }));
     layers.preview.replaceChildren(fragment);
   }
 
@@ -1530,12 +1595,13 @@
     const tile = action?.tile ?? placementIndex.tileTypes.get(activeTileId);
     const index = action?.index ?? placementIndex;
     const last = action && action.placed[action.placed.length - 1];
+    const groupAccepts = mirrorGroupAccepts(index);
     const accepts = geometry => belongsToView(geometry.piece, previewView) &&
-      ((last && Math.hypot(geometry.piece.x - last.x, geometry.piece.y - last.y) < 1e-7) || index.accepts(geometry));
-    const geometry = snappedGeometry(pieceAt(point, tile, action?.angle ?? drawAngle), placementIndex, accepts);
-    const blocked = !accepts(geometry);
-    const pieces = action?.placed ?? (blocked ? [] : [geometry.piece]);
-    previewPieces(pieces, tile, { blocked: blocked ? geometry.piece : undefined });
+      ((last && Math.hypot(geometry.piece.x - last.x, geometry.piece.y - last.y) < 1e-7) || groupAccepts(geometry));
+    const { geometry, accepted } = mirroredCandidate(pieceAt(point, tile, action?.angle ?? drawAngle), index, accepts);
+    const group = mirroredGeometries(index, geometry.piece).map(member => member.piece);
+    const pieces = action?.placed ?? (accepted ? group : []);
+    previewPieces(pieces, tile, { blocked: accepted ? [] : group });
   }
 
   function previewDrawHover(event, view = previewView) {
@@ -1550,7 +1616,7 @@
       notify('tooManyTiles');
       return;
     }
-    const start = snappedGeometry(pieceAt(point, tile, action.angle)).piece;
+    const start = mirroredCandidate(pieceAt(point, tile, action.angle), action.index, mirrorGroupAccepts(action.index)).geometry.piece;
     if (!belongsToView(start, previewView)) {
       notify('fillStartBlocked');
       return;
@@ -2474,6 +2540,8 @@
   cancelPasteButton?.addEventListener('click', () => setTool('select'));
   if (drawAngleInput) {
     byId('rotate-draw').addEventListener('click', rotateByStep);
+    byId('mirror-x').addEventListener('click', () => toggleMirror('x'));
+    byId('mirror-y').addEventListener('click', () => toggleMirror('y'));
     drawAngleInput.addEventListener('input', () => changeDrawAngle(drawAngleInput.valueAsNumber));
     drawAngleInput.addEventListener('blur', () => { drawAngleInput.value = drawAngle; });
     drawAngleInput.addEventListener('keydown', event => {

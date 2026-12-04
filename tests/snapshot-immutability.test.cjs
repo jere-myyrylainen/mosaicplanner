@@ -43,10 +43,12 @@ const operations = {
   gridOrigin: () => Model.gridOrigin(project.grid),
   guideFromDrag: () => Model.guideFromDrag('line', { x: 0, y: 0 }, { x: 10, y: 10 }),
   nearestGuide: () => Model.nearestGuide(project.guides, { x: 0, y: 0 }, 5),
+  mirrorPieces: () => Model.mirrorPieces(tile, first, { x: true, y: true }),
   lineSpacing: () => Model.lineSpacing(tile, project.seam, { x: 0, y: 0 }, { x: 50, y: 0 }),
   placementIndex: () => {
     const index = new Model.PlacementIndex(project, new Set([first.id]));
     index.accepts(index.geometry(first));
+    index.acceptsGroup([index.geometry(first), index.geometry(second)]);
     index.snapPlacement(project, { ...first, x: first.x + 1, y: first.y + 1 }, 5);
     index.nearestSplitStart({ x: second.x, y: second.y }, 5);
     return index;
