@@ -62,6 +62,32 @@
     });
   }
 
+  // Library tiles are symmetric about their local vertical axis, so reflecting one across
+  // a board centre line changes only its centre and rotation. A reflection across the
+  // vertical centre line negates the angle; across the horizontal line it becomes 180°
+  // minus the angle; across both it turns by 180°. Copies that land on an earlier
+  // piece's exact outline, such as a symmetric tile centred on the line, are omitted.
+  function mirrorPieces(tile, piece, { x: acrossX = false, y: acrossY = false } = {}) {
+    const variants = [piece];
+    const reflections = [];
+    if (acrossX) reflections.push([-1, 1, -piece.angle]);
+    if (acrossY) reflections.push([1, -1, 180 - piece.angle]);
+    if (acrossX && acrossY) reflections.push([-1, -1, 180 + piece.angle]);
+    for (const [scaleX, scaleY, angle] of reflections) {
+      const copy = { ...piece, x: piece.x * scaleX || 0, y: piece.y * scaleY || 0, angle: angleInDegrees(angle) };
+      if (!variants.some(other => samePlacement(tile, other, copy))) variants.push(copy);
+    }
+    return variants;
+  }
+
+  function samePlacement(tile, first, second) {
+    if (Math.abs(first.x - second.x) > EPSILON || Math.abs(first.y - second.y) > EPSILON) return false;
+    if (tile.shape === 'circle') return true;
+    const others = pieceGeometry(tile, second).points;
+    return pieceGeometry(tile, first).points.every(point =>
+      others.some(other => Math.hypot(point.x - other.x, point.y - other.y) <= 1e-6));
+  }
+
   function triangleHeight(side) {
     return side * Math.sqrt(3) / 2;
   }
@@ -1204,6 +1230,14 @@
       return false;
     }
 
+    // Accept a group only if every piece fits, avoids the indexed pieces, and keeps the
+    // grout gap to the other pieces of the same group.
+    acceptsGroup(geometries) {
+      return geometries.every((geometry, i) => this.accepts(geometry) &&
+        geometries.slice(0, i).every(other =>
+          !tooClose(geometry, other, this.halfSeam(geometry.piece) + this.halfSeam(other.piece))));
+    }
+
     closestPlacement(piece, limit, points, accepts) {
       let nearest;
       let bestDistance = limit;
@@ -1767,7 +1801,7 @@
   const model = {
     MAX_PIECES, MAX_TYPES, MAX_STROKE, MAX_PROJECT_FILE, MAX_GUIDES, GRID_OFFSET_LIMIT, MAX_REFERENCES, MAX_REFERENCE_FILE, MAX_REFERENCE_DATA,
     REFERENCE_POSITION_LIMIT, MIN_TRIANGLE_HEIGHT, PlacementIndex, ValidationError, angleInDegrees, blankProject, boardGuideAnchors, colorFamilies, demoProject,
-    fitsBoard, gridOrigin, guideFromDrag, isOnWorktable, lineSpacing, nearestGuide, nearestGuideAnchor, normalizeTileTags, outlinePath, pieceGeometry, pieceSeam, pointInBoard, readProject,
+    fitsBoard, gridOrigin, guideFromDrag, isOnWorktable, lineSpacing, mirrorPieces, nearestGuide, nearestGuideAnchor, normalizeTileTags, outlinePath, pieceGeometry, pieceSeam, pointInBoard, readProject,
     referenceWidthLimit, rotatePieces, sampleOutline, sampleSegment, seamOverrides, SPLIT_FRACTIONS, splitPiece, tileTagKey, tileVertices, triangleHeight, triangleHeightFromAngle, triangleApexAngle,
     validNumber, validReferenceDimensions, worktableBounds
   };

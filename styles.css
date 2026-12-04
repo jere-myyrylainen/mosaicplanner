@@ -297,6 +297,7 @@ select {
   fill: #d33c38; fill-opacity: .24; opacity: 1;
   stroke: var(--danger); stroke-width: 1.5; vector-effect: non-scaling-stroke;
 }
+.mirror-line { fill: none; stroke: var(--accent); stroke-opacity: .7; stroke-dasharray: 8 4 2 4; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
 .guide { fill: none; stroke: var(--accent); stroke-dasharray: 4 4; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
 .zoom-controls {
   position: absolute; right: 1rem; bottom: 1rem; gap: .05rem; padding: 3px;
