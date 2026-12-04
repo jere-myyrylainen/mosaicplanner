@@ -7,7 +7,7 @@ Mosaic Planner is an offline mosaic editor written in plain JavaScript, HTML, CS
 1. Start every change request, including documentation updates, by creating a new branch from the latest `origin/main`.
 2. After verifying the changes, commit them and push the branch to GitHub automatically as part of the task.
 3. Open a pull request targeting `main` and include its GitHub link in the handoff to the requester. Write the description to follow `.github/pull_request_template.md`.
-4. The requester approves the pull request and merges it into `main`. GitHub Pages automatically publishes the merged changes.
+4. The requester approves the pull request and merges it into `main`. `.github/workflows/pages.yml` then publishes `main` to the root of the gh-pages branch, which GitHub Pages serves. While a pull request from this repository is open, `.github/workflows/preview.yml` publishes it as a preview at `https://jere-myyrylainen.github.io/mosaicplanner/pr-preview/pr-<number>/` and removes the preview when the pull request closes. Pull requests from forks get no preview. Previews share the production origin, so autosave and other saved settings are shared with the live app: open previews in a private window or a separate browser profile.
 
 ## Run and verify
 
