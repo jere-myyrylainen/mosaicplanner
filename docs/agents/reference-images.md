@@ -2,7 +2,7 @@
 
 The editor import and controls live in [editor.js](../../editor.js). [geometry.js](../../geometry.js) validates imported reference records and defines image limits. [board-renderer.js](../../board-renderer.js) shares the image positioning logic with the viewer.
 
-Entry points: `importReferences`, `readReferenceFile`, `bindReferences`, `renderReferences`, `renderReferenceControls`, `editReference`, and `fittedReference` in `editor.js`. `readReferences`, `referenceWidthLimit`, `validReferenceDimensions`, and `validReferenceSource` in `geometry.js`. `paintReference` in `board-renderer.js`.
+Entry points: `importReferences`, `readReferenceFile`, `bindReferences`, `renderReferences`, `renderReferenceControls`, `editReference`, `fittedReference`, `fillReference`, and `referenceMask` in `editor.js`. `fillReference`, `maskFromImageData`, `readReferences`, `referenceWidthLimit`, `validReferenceDimensions`, and `validReferenceSource` in `geometry.js`. `paintReference` in `board-renderer.js`.
 
 ## Preserve these behaviors
 
@@ -18,12 +18,14 @@ Entry points: `importReferences`, `readReferenceFile`, `bindReferences`, `render
 
 - Start image import from the left toolbar and show the selected image's controls in the right-side reference panel.
 - Render references inside the board clip below the grid and tiles.
+- The reference panel has a **Fill with tile** button. It is enabled for a selected visible image and a non-archived active library tile. It reads the image as black and white (`Model.maskFromImageData`: opaque and dark pixels are black, transparent pixels are white; the long side is at most 1024 px, cached per reference id and not saved) and covers the black area with `Model.fillReference` using the current draw rotation, ignoring mirror mode. Fill pieces always have zero grout, and cut tiles are convex outlines with at most 12 edges. One click is one undo step. After the asynchronous image read, the editor drops the result if the project changed or a gesture started, and re-checks the image, tile, and piece capacity.
 
 ## Check changes
 
 ### Always
 
 - Import a PNG or JPEG. Move, resize, hide, and undo an image edit.
+- Fill an image of a black shape on a white or transparent background at rotation 0 and 45. Check that only the black shape gets tiles, that one undo removes the fill, and that a second fill shows the empty message.
 - Save and reopen a project with an image in both the editor and viewer. The fixtures in `tests/fixtures` contain no images, so use a small image of your own.
 
 ### When relevant
