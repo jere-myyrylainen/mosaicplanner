@@ -45,6 +45,10 @@ const operations = {
   nearestGuide: () => Model.nearestGuide(project.guides, { x: 0, y: 0 }, 5),
   mirrorPieces: () => Model.mirrorPieces(tile, first, { x: true, y: true }),
   lineSpacing: () => Model.lineSpacing(tile, project.seam, { x: 0, y: 0 }, { x: 50, y: 0 }),
+  fillReference: () => Model.fillReference(project, {
+    id: 'fill', name: 'fill', source: 'data:image/png;base64,AAAA', pixelWidth: 10, pixelHeight: 10,
+    x: 0, y: 0, width: 60, opacity: 1, visible: true
+  }, tile, { angle: 30, mask: { columns: 2, rows: 2, data: [1, 0, 1, 1] } }),
   placementIndex: () => {
     const index = new Model.PlacementIndex(project, new Set([first.id]));
     index.accepts(index.geometry(first));
