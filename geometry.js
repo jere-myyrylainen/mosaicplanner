@@ -1798,10 +1798,291 @@
     return restored;
   }
 
+  const MAX_FILL_EDGES = 12;
+  const MIN_FILL_FRAGMENT_RATIO = 0.02;
+
+  function maskFromImageData(data, width, height) {
+    const mask = new Uint8Array(width * height);
+    for (let i = 0; i < mask.length; i++) {
+      const at = i * 4;
+      // Luminance 0.299 R + 0.587 G + 0.114 B below 128, in integers to avoid rounding at grey 128.
+      const luminance = 299 * data[at] + 587 * data[at + 1] + 114 * data[at + 2];
+      mask[i] = data[at + 3] >= 128 && luminance < 128000 ? 1 : 0;
+    }
+    return { columns: width, rows: height, data: mask };
+  }
+
+  function readFillMask(mask) {
+    if (!mask) return null;
+    const { columns, rows, data } = mask;
+    if (!Number.isInteger(columns) || !Number.isInteger(rows) || columns < 1 || rows < 1 ||
+        !data || typeof data.length !== 'number' || data.length !== columns * rows) {
+      throw new ValidationError('invalidReferences');
+    }
+    // sums[r * (columns + 1) + c] counts the black pixels above and left of pixel (c, r).
+    const stride = columns + 1;
+    const sums = new Int32Array(stride * (rows + 1));
+    for (let r = 0; r < rows; r++) {
+      let rowCount = 0;
+      for (let c = 0; c < columns; c++) {
+        if (data[r * columns + c]) rowCount++;
+        sums[(r + 1) * stride + c + 1] = sums[r * stride + c + 1] + rowCount;
+      }
+    }
+    return { columns, rows, data, sums, stride };
+  }
+
+  function boardPolygon(board) {
+    const halfWidth = board.width / 2;
+    const halfHeight = board.height / 2;
+    if (board.shape === 'circle') {
+      return Array.from({ length: CURVE_SEGMENTS }, (_, i) => {
+        const angle = TAU * i / CURVE_SEGMENTS;
+        return { x: halfWidth * Math.cos(angle), y: halfWidth * Math.sin(angle) };
+      });
+    }
+    const radius = board.shape === 'rounded' ? Math.min(board.radius, halfWidth, halfHeight) : 0;
+    if (!(radius > 0)) {
+      return [
+        { x: -halfWidth, y: -halfHeight }, { x: halfWidth, y: -halfHeight },
+        { x: halfWidth, y: halfHeight }, { x: -halfWidth, y: halfHeight }
+      ];
+    }
+    const points = [];
+    const corners = [[1, -1, -90], [1, 1, 0], [-1, 1, 90], [-1, -1, 180]];
+    for (const [sx, sy, start] of corners) {
+      for (let step = 0; step <= 8; step++) {
+        const angle = (start + 90 * step / 8) * Math.PI / 180;
+        points.push({
+          x: sx * (halfWidth - radius) + radius * Math.cos(angle),
+          y: sy * (halfHeight - radius) + radius * Math.sin(angle)
+        });
+      }
+    }
+    return points;
+  }
+
+  function cleanPolygon(points) {
+    let result = points;
+    let changed = true;
+    while (changed && result.length >= 3) {
+      changed = false;
+      for (let i = 0; i < result.length; i++) {
+        const previous = result[(i + result.length - 1) % result.length];
+        const point = result[i];
+        const next = result[(i + 1) % result.length];
+        if ((Math.abs(point.x - previous.x) <= EPSILON && Math.abs(point.y - previous.y) <= EPSILON) ||
+            Math.abs(sideOfEdge(previous, point, next)) <= EPSILON) {
+          result = result.slice(0, i).concat(result.slice(i + 1));
+          changed = true;
+          break;
+        }
+      }
+    }
+    return result;
+  }
+
+  // Clips a polygon by the inward half-planes of a counter-clockwise convex polygon.
+  function clipToPolygon(points, clip) {
+    let result = points;
+    for (let i = 0; i < clip.length && result.length >= 3; i++) {
+      const start = clip[i];
+      const end = clip[(i + 1) % clip.length];
+      const length = Math.hypot(end.x - start.x, end.y - start.y);
+      if (length <= EPSILON) continue;
+      const normalX = -(end.y - start.y) / length;
+      const normalY = (end.x - start.x) / length;
+      result = clipOutline(result, normalX, normalY, normalX * start.x + normalY * start.y);
+    }
+    return result;
+  }
+
+  function copyPoints(points) {
+    return points.map(({ x, y }) => ({ x, y }));
+  }
+
+  // Splits a convex polygon into convex parts of at most MAX_FILL_EDGES vertices along vertex diagonals.
+  function limitFillEdges(polygon, parts) {
+    const count = polygon.length;
+    if (count <= MAX_FILL_EDGES) {
+      parts.push(polygon);
+      return;
+    }
+    const start = polygon[0];
+    const end = polygon[Math.floor(count / 2)];
+    const length = Math.hypot(end.x - start.x, end.y - start.y);
+    const normalX = -(end.y - start.y) / length;
+    const normalY = (end.x - start.x) / length;
+    const offset = normalX * start.x + normalY * start.y;
+    for (const side of [1, -1]) {
+      const part = convexHull(copyPoints(clipOutline(polygon, side * normalX, side * normalY, side * offset)));
+      if (part.length >= 3) limitFillEdges(part, parts);
+    }
+  }
+
+  function fillReference(project, reference, tile, { angle = 0, limit = MAX_PIECES - project.pieces.length, mask } = {}) {
+    const fillMask = readFillMask(mask);
+    if (limit <= 0) return { pieces: [], truncated: false };
+
+    const width = reference.width;
+    const height = reference.width * reference.pixelHeight / reference.pixelWidth;
+    const left = reference.x - width / 2;
+    const top = reference.y - height / 2;
+    const right = left + width;
+    const bottom = top + height;
+    const region = cleanPolygon(
+      [[1, 0, left], [-1, 0, -right], [0, 1, top], [0, -1, -bottom]].reduce(
+        (points, [x, y, offset]) => points.length >= 3 ? clipOutline(points, x, y, offset) : points,
+        boardPolygon(project.board)
+      )
+    );
+    if (region.length < 3 || polygonArea(region) <= EPSILON) return { pieces: [], truncated: false };
+
+    // The lattice step is kept in one place so a shape-specific lattice can replace it.
+    const stepU = tile.width;
+    const stepV = tile.height;
+    const radians = angle * Math.PI / 180;
+    const cos = Math.cos(radians);
+    const sin = Math.sin(radians);
+    const anchorX = left + (tile.width / 2) * cos - (tile.height / 2) * sin;
+    const anchorY = top + (tile.width / 2) * sin + (tile.height / 2) * cos;
+    let minU = Infinity;
+    let maxU = -Infinity;
+    let minV = Infinity;
+    let maxV = -Infinity;
+    let regionMinX = Infinity;
+    let regionMaxX = -Infinity;
+    let regionMinY = Infinity;
+    let regionMaxY = -Infinity;
+    for (const point of region) {
+      const dx = point.x - anchorX;
+      const dy = point.y - anchorY;
+      minU = Math.min(minU, (dx * cos + dy * sin) / stepU);
+      maxU = Math.max(maxU, (dx * cos + dy * sin) / stepU);
+      minV = Math.min(minV, (dy * cos - dx * sin) / stepV);
+      maxV = Math.max(maxV, (dy * cos - dx * sin) / stepV);
+      regionMinX = Math.min(regionMinX, point.x);
+      regionMaxX = Math.max(regionMaxX, point.x);
+      regionMinY = Math.min(regionMinY, point.y);
+      regionMaxY = Math.max(regionMaxY, point.y);
+    }
+    const reach = Math.hypot(tile.width, tile.height) / 2;
+    const localOutline = tile.shape === 'circle' ?
+      ovalOutline.map(({ x, y }) => ({ x: x * tile.width / 2, y: y * tile.width / 2 })) : tileVertices(tile);
+    const tileArea = polygonArea(localOutline);
+    const pixelWidth = fillMask ? width / fillMask.columns : 0;
+    const pixelHeight = fillMask ? height / fillMask.rows : 0;
+    const index = new PlacementIndex(project);
+    const pieces = [];
+
+    function blackIn(c0, r0, c1, r1) {
+      const { sums, stride } = fillMask;
+      return sums[(r1 + 1) * stride + c1 + 1] - sums[r0 * stride + c1 + 1] -
+        sums[(r1 + 1) * stride + c0] + sums[r0 * stride + c0];
+    }
+
+    function blackHull(c0, r0, c1, r1) {
+      const { columns, data } = fillMask;
+      const points = [];
+      for (let r = r0; r <= r1; r++) {
+        let first = -1;
+        let last = -1;
+        for (let c = c0; c <= c1; c++) {
+          if (data[r * columns + c]) {
+            if (first < 0) first = c;
+            last = c;
+          }
+        }
+        if (first < 0) continue;
+        for (const c of first === last ? [first] : [first, last]) {
+          const x0 = left + c * pixelWidth;
+          const y0 = top + r * pixelHeight;
+          points.push({ x: x0, y: y0 }, { x: x0 + pixelWidth, y: y0 },
+            { x: x0 + pixelWidth, y: y0 + pixelHeight }, { x: x0, y: y0 + pixelHeight });
+        }
+      }
+      return points.length ? convexHull(points) : [];
+    }
+
+    // Returns the pieces a lattice cell would add, in placement order.
+    function cellPieces(centerX, centerY) {
+      const piece = { tileId: tile.id, x: centerX, y: centerY, angle, ...seamOverrides(tile), seam: 0 };
+      const geometry = pieceGeometry(tile, piece);
+      let hullPixels = null;
+      let fullyBlack = true;
+      if (fillMask) {
+        const c0 = Math.max(0, Math.floor((geometry.minX + EPSILON - left) / pixelWidth));
+        const c1 = Math.min(fillMask.columns - 1, Math.ceil((geometry.maxX - EPSILON - left) / pixelWidth) - 1);
+        const r0 = Math.max(0, Math.floor((geometry.minY + EPSILON - top) / pixelHeight));
+        const r1 = Math.min(fillMask.rows - 1, Math.ceil((geometry.maxY - EPSILON - top) / pixelHeight) - 1);
+        if (c1 < c0 || r1 < r0) return [];
+        const black = blackIn(c0, r0, c1, r1);
+        if (black === 0) return [];
+        if (black !== (c1 - c0 + 1) * (r1 - r0 + 1)) {
+          fullyBlack = false;
+          hullPixels = [c0, r0, c1, r1];
+        }
+      }
+      const insideRect = geometry.minX >= left - EPSILON && geometry.maxX <= right + EPSILON &&
+        geometry.minY >= top - EPSILON && geometry.maxY <= bottom + EPSILON;
+      if (fullyBlack && insideRect && fitsBoard(project.board, geometry)) return [piece];
+
+      const toLocal = ({ x, y }) => ({
+        x: (x - centerX) * cos + (y - centerY) * sin,
+        y: (y - centerY) * cos - (x - centerX) * sin
+      });
+      let clipped = clipToPolygon(copyPoints(localOutline), region.map(toLocal));
+      if (hullPixels) {
+        const hull = blackHull(hullPixels[0], hullPixels[1], hullPixels[2], hullPixels[3]);
+        if (hull.length < 3 || polygonArea(hull) <= EPSILON) return [];
+        clipped = clipToPolygon(clipped, hull.map(toLocal));
+      }
+      if (clipped.length < 3) return [];
+      const polygon = convexHull(copyPoints(clipped));
+      if (polygon.length < 3) return [];
+      const parts = [];
+      limitFillEdges(polygon, parts);
+      const result = [];
+      for (const part of parts) {
+        if (part.length < 3 || polygonArea(part) < MIN_FILL_FRAGMENT_RATIO * tileArea) continue;
+        const x = part.reduce((sum, point) => sum + point.x, 0) / part.length;
+        const y = part.reduce((sum, point) => sum + point.y, 0) / part.length;
+        const outline = convexHull(part.map(point => ({ x: point.x - x, y: point.y - y })));
+        if (outline.length < 3 || polygonArea(outline) <= EPSILON) continue;
+        result.push({
+          ...piece, outline, x: centerX + x * cos - y * sin, y: centerY + x * sin + y * cos
+        });
+      }
+      return result;
+    }
+
+    let truncated = false;
+    for (let j = Math.floor(minV) - 1; j <= Math.ceil(maxV) + 1 && !truncated; j++) {
+      for (let i = Math.floor(minU) - 1; i <= Math.ceil(maxU) + 1 && !truncated; i++) {
+        const centerX = anchorX + i * stepU * cos - j * stepV * sin;
+        const centerY = anchorY + i * stepU * sin + j * stepV * cos;
+        const gapX = Math.max(regionMinX - centerX, 0, centerX - regionMaxX);
+        const gapY = Math.max(regionMinY - centerY, 0, centerY - regionMaxY);
+        if (Math.hypot(gapX, gapY) > reach) continue;
+        for (const piece of cellPieces(centerX, centerY)) {
+          const geometry = pieceGeometry(tile, piece);
+          if (!index.accepts(geometry)) continue;
+          if (pieces.length >= limit) {
+            truncated = true;
+            break;
+          }
+          index.add(geometry);
+          pieces.push(piece);
+        }
+      }
+    }
+    return { pieces, truncated };
+  }
+
   const model = {
     MAX_PIECES, MAX_TYPES, MAX_STROKE, MAX_PROJECT_FILE, MAX_GUIDES, GRID_OFFSET_LIMIT, MAX_REFERENCES, MAX_REFERENCE_FILE, MAX_REFERENCE_DATA,
     REFERENCE_POSITION_LIMIT, MIN_TRIANGLE_HEIGHT, PlacementIndex, ValidationError, angleInDegrees, blankProject, boardGuideAnchors, colorFamilies, demoProject,
-    fitsBoard, gridOrigin, guideFromDrag, isOnWorktable, lineSpacing, mirrorPieces, nearestGuide, nearestGuideAnchor, normalizeTileTags, outlinePath, pieceGeometry, pieceSeam, pointInBoard, readProject,
+    fillReference, fitsBoard, gridOrigin, guideFromDrag, isOnWorktable, lineSpacing, maskFromImageData, mirrorPieces, nearestGuide, nearestGuideAnchor, normalizeTileTags, outlinePath, pieceGeometry, pieceSeam, pointInBoard, readProject,
     referenceWidthLimit, rotatePieces, sampleOutline, sampleSegment, seamOverrides, SPLIT_FRACTIONS, splitPiece, tileTagKey, tileVertices, triangleHeight, triangleHeightFromAngle, triangleApexAngle,
     validNumber, validReferenceDimensions, worktableBounds
   };

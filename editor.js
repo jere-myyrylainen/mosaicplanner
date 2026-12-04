@@ -15,6 +15,7 @@
   const editableFields = 'input, select, textarea, [contenteditable="true"]';
   const boardOnlyTools = new Set([...guideModes, 'moveGrid', 'reference']);
   const SNAP_PIXELS = 8;
+  const FILL_MASK_SIZE = 1024;
   const colorFamilies = [
     'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'brown', 'white', 'gray', 'black'
   ];
@@ -91,6 +92,8 @@
   let activeReferenceId;
   let renderedReferences;
   let addingReferences = false;
+  let fillingReference = false;
+  const referenceMasks = new Map();
   let libraryOrder = restoreLibraryOrder();
   let librarySource;
   let availableTiles = [];
@@ -272,6 +275,8 @@
     byId('empty-references').hidden = Boolean(selected);
     byId('add-reference').disabled = addingReferences || project.references.length >= Model.MAX_REFERENCES;
     if (!selected) return;
+    const fillTile = placementIndex?.tileTypes.get(activeTileId);
+    byId('fill-reference').disabled = fillingReference || !selected.visible || !fillTile || Boolean(fillTile.archived);
     byId('reference-select').value = selected.id;
     const width = byId('reference-width');
     width.max = Model.referenceWidthLimit(selected.pixelWidth, selected.pixelHeight);
@@ -386,6 +391,81 @@
     }
   }
 
+  function loadReferenceImage(source) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('referenceFillFailed'));
+      image.src = source;
+    });
+  }
+
+  async function referenceMask(reference) {
+    const cached = referenceMasks.get(reference.id);
+    if (cached && cached.source === reference.source) return cached.mask;
+    const image = await loadReferenceImage(reference.source);
+    const scale = Math.min(1, FILL_MASK_SIZE / Math.max(image.naturalWidth, image.naturalHeight));
+    const width = Math.max(1, Math.round(image.naturalWidth * scale));
+    const height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    context.drawImage(image, 0, 0, width, height);
+    const mask = Model.maskFromImageData(context.getImageData(0, 0, width, height).data, width, height);
+    for (const id of [...referenceMasks.keys()]) {
+      if (!project.references.some(entry => entry.id === id)) referenceMasks.delete(id);
+    }
+    referenceMasks.set(reference.id, { source: reference.source, mask });
+    return mask;
+  }
+
+  async function fillReference() {
+    if (gesture || fillingReference) return;
+    const reference = selectedReference();
+    const tile = placementIndex.tileTypes.get(activeTileId);
+    if (!reference || !reference.visible || !tile || tile.archived) return;
+    if (Model.MAX_PIECES - project.pieces.length <= 0) {
+      notify('tooManyTiles');
+      return;
+    }
+    const generation = projectGeneration;
+    const referenceId = reference.id;
+    const tileId = tile.id;
+    fillingReference = true;
+    renderReferenceControls();
+    try {
+      let mask;
+      try {
+        mask = await referenceMask(reference);
+      } catch (error) {
+        if (generation === projectGeneration) notify('referenceFillFailed');
+        return;
+      }
+      if (generation !== projectGeneration || gesture) return;
+      const current = project.references.find(entry => entry.id === referenceId);
+      const currentTile = placementIndex.tileTypes.get(tileId);
+      if (!current || !current.visible || !currentTile || currentTile.archived || activeTileId !== tileId) return;
+      if (Model.MAX_PIECES - project.pieces.length <= 0) {
+        notify('tooManyTiles');
+        return;
+      }
+      const result = Model.fillReference(project, current, currentTile, { angle: drawAngle, mask });
+      if (!result.pieces.length) {
+        notify('referenceFillEmpty');
+        return;
+      }
+      const pieces = project.pieces.concat(result.pieces.map(piece => ({ ...piece, id: nextId('piece') })));
+      commit({ ...project, pieces });
+      notify(result.truncated ? 'referenceFillLimited' : 'referenceFilled', { count: result.pieces.length });
+    } catch (error) {
+      if (generation === projectGeneration) notify('referenceFillFailed');
+    } finally {
+      fillingReference = false;
+      renderReferenceControls();
+    }
+  }
+
   function bindReferences() {
     byId('add-reference').addEventListener('click', () => {
       if (gesture) return;
@@ -417,6 +497,7 @@
       const reference = selectedReference();
       if (reference) editReference(reference, fittedReference(reference));
     });
+    byId('fill-reference').addEventListener('click', fillReference);
     byId('remove-reference').addEventListener('click', () => {
       if (gesture || !selectedReference()) return;
       const references = project.references.filter(reference => reference.id !== activeReferenceId);
@@ -802,6 +883,7 @@
         if (tool === 'select' || tool === 'pan' || tool === 'erase') setTool('draw');
         else renderTileSettings();
         renderLibrary();
+        renderReferenceControls();
       });
       if (tile.id === focusedTileId) focusTarget = choice;
 
