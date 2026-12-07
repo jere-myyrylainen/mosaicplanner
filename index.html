@@ -7,11 +7,11 @@
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#242a26">
   <title>Mosaic Planner</title>
   <link rel="stylesheet" href="styles.css?v=25">
-  <script defer src="i18n.js?v=24"></script>
-  <script defer src="geometry.js?v=28"></script>
+  <script defer src="i18n.js?v=25"></script>
+  <script defer src="geometry.js?v=29"></script>
   <script defer src="board-renderer.js?v=11"></script>
   <script defer src="project-storage.js?v=1"></script>
-  <script defer src="editor.js?v=29"></script>
+  <script defer src="editor.js?v=30"></script>
 </head>
 <body inert>
   <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -273,6 +273,7 @@
           <div class="reference-actions">
             <button type="button" data-tool="reference" class="button tool quiet" data-title="moveImageTitle" data-text="moveImage"></button>
             <button type="button" id="fit-reference" class="button quiet" data-text="fitImage"></button>
+            <button type="button" id="fill-reference" class="button quiet" data-text="fillReference" data-title="fillReferenceTitle"></button>
             <button type="button" id="remove-reference" class="button quiet delete-button">
               <svg class="icon" aria-hidden="true"><use href="#i-delete"/></svg><span data-text="removeReference"></span>
             </button>
