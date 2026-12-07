@@ -100,6 +100,7 @@
   let compactSwatchViewSize = 8;
   let libraryTileColors = new Map();
   let activeTileId;
+  let activeTileCounts = { counts: new Map(), tableCounts: new Map() };
   let selectedIds = new Set();
   let copiedPieces = [];
   let pendingPaste;
@@ -538,10 +539,12 @@
 
   function renderPieceSummary() {
     const counts = new Map();
+    const tableCounts = new Map();
     let atTable = 0;
     for (const piece of project.pieces) {
       if (Model.isOnWorktable(placementIndex.worktable, piece)) {
         atTable++;
+        tableCounts.set(piece.tileId, (tableCounts.get(piece.tileId) || 0) + 1);
         continue;
       }
       const { tileId, outline } = piece;
@@ -557,6 +560,76 @@
     byId('inventory-count').textContent = I18n.count(count);
     byId('inventory-summary').setAttribute('aria-label', t('tileInventoryCount', { count }));
     renderInventory(placementIndex.tileTypes, counts);
+    activeTileCounts = { counts, tableCounts };
+    renderActiveTileStatus();
+  }
+
+  function renderActiveTileStatus() {
+    const status = byId('active-tile-status');
+    const info = byId('active-tile-info');
+    const tile = placementIndex?.tileTypes.get(activeTileId);
+    status.hidden = !tile;
+    if (!tile) {
+      info.replaceChildren();
+      return;
+    }
+    status.setAttribute('aria-label', t('activeTileStatus', { name: tile.name }));
+    byId('active-tile-swatch').replaceChildren(tileSwatch(tile));
+    byId('active-tile-name').textContent = tile.name;
+
+    const heading = document.createElement('div');
+    heading.className = 'active-tile-heading';
+    const name = document.createElement('strong');
+    name.textContent = tile.name;
+    heading.append(tilePreviewSwatch(tile), name);
+
+    const list = document.createElement('dl');
+    const row = (label, ...values) => {
+      const term = document.createElement('dt');
+      term.textContent = t(label);
+      const value = document.createElement('dd');
+      value.append(...values);
+      list.append(term, value);
+    };
+    const colorDot = color => {
+      const dot = document.createElement('span');
+      dot.className = 'color-dot';
+      dot.style.background = color;
+      return dot;
+    };
+    const overrideText = custom => ' (' + t(custom ? 'groutCustom' : 'groutDefault') + ')';
+    row('shape', t(tile.shape));
+    row('size', tileSizeText(tile));
+    if (tile.shape === 'triangle') {
+      const angle = Math.round(Model.triangleApexAngle(tile.width, tile.height) * 10) / 10;
+      row('apexAngle', I18n.number(angle) + '°');
+    }
+    row('color', colorDot(tile.color), tile.color);
+    const families = Model.colorFamilies(tile.color);
+    const groups = colorFamilies.filter(family => families.has(family)).map(family => t(family));
+    if (groups.length) row('colorGroups', groups.join(', '));
+    row('tags', tile.tags?.length ? tile.tags.join(', ') : t('noTagsShort'));
+    const stroke = groutStroke(tile, project);
+    row('seamWidth', I18n.number(stroke['stroke-width']) + ' mm' + overrideText(tile.seam !== undefined));
+    row('seamColor', colorDot(stroke.stroke), stroke.stroke + overrideText(tile.seamColor !== undefined));
+    const { counts, tableCounts } = activeTileCounts;
+    const count = counts.get(tile.id);
+    row('onMosaic', count?.cut ? t('cutTileCount', count) : I18n.count(count?.total || 0));
+    if (placementIndex.worktable) row('onWorktable', I18n.count(tableCounts.get(tile.id) || 0));
+    info.replaceChildren(heading, list);
+  }
+
+  function dismissActiveTileInfo() {
+    const status = byId('active-tile-status');
+    if (status.hidden || status.classList.contains('dismissed') ||
+        !(status.matches(':hover') || status.matches(':focus-within'))) return false;
+    status.classList.add('dismissed');
+    return true;
+  }
+
+  function restoreActiveTileInfo() {
+    const status = byId('active-tile-status');
+    if (!status.matches(':hover') && !status.matches(':focus-within')) status.classList.remove('dismissed');
   }
 
   function tileSwatch(tile, viewSize = Math.max(tile.width, tile.height) * 1.1) {
@@ -787,6 +860,19 @@
     return actions;
   }
 
+  function tilePreviewSwatch(tile, piece) {
+    const centered = piece ? { ...piece, x: 0, y: 0 } : pieceAt({ x: 0, y: 0 }, tile, 0);
+    const { minX, minY, maxX, maxY } = Model.pieceGeometry(tile, centered);
+    const stroke = groutStroke(centered, project);
+    const size = (Math.max(maxX - minX, maxY - minY) + stroke['stroke-width']) * 1.1;
+    const swatch = svgElement('svg', {
+      class: 'tile-swatch', 'aria-hidden': 'true',
+      viewBox: [(minX + maxX - size) / 2, (minY + maxY - size) / 2, size, size].join(' ')
+    });
+    swatch.append(pieceShape(centered, tile, { class: 'tile-preview-face', fill: tile.color, ...stroke }));
+    return swatch;
+  }
+
   function renderLibraryTileDetails(tile, piece) {
     const details = byId('library-tile-details');
     const focusedAction = details.contains(document.activeElement) && document.activeElement.dataset.tileAction;
@@ -805,16 +891,7 @@
     const metadata = document.createElement('p');
     metadata.textContent = t(tile.shape) + ' · ' + tileSizeText(tile);
     caption.append(name, metadata);
-    const centered = piece ? { ...piece, x: 0, y: 0 } : pieceAt({ x: 0, y: 0 }, tile, 0);
-    const { minX, minY, maxX, maxY } = Model.pieceGeometry(tile, centered);
-    const stroke = groutStroke(centered, project);
-    const size = (Math.max(maxX - minX, maxY - minY) + stroke['stroke-width']) * 1.1;
-    const swatch = svgElement('svg', {
-      class: 'tile-swatch', 'aria-hidden': 'true',
-      viewBox: [(minX + maxX - size) / 2, (minY + maxY - size) / 2, size, size].join(' ')
-    });
-    swatch.append(pieceShape(centered, tile, { class: 'tile-preview-face', fill: tile.color, ...stroke }));
-    preview.append(swatch, caption);
+    preview.append(tilePreviewSwatch(tile, piece), caption);
     details.replaceChildren(preview);
     if (tile.tags?.length) details.append(tileTagPills(tile.tags));
     if (!tile.archived) {
@@ -883,6 +960,7 @@
         if (tool === 'select' || tool === 'pan' || tool === 'erase') setTool('draw');
         else renderTileSettings();
         renderLibrary();
+        renderActiveTileStatus();
         renderReferenceControls();
       });
       if (tile.id === focusedTileId) focusTarget = choice;
@@ -2475,6 +2553,7 @@
     const key = event.key.toLowerCase();
     if (key === 'escape') {
       event.preventDefault();
+      if (dismissActiveTileInfo()) return;
       if (cancelPendingDrawing()) return;
       if (!closeDisclosures(true)) returnToSelection();
       return;
@@ -2550,6 +2629,11 @@
     }
     rotateSelected(15);
   }
+
+  byId('active-tile-status').addEventListener('mouseleave', restoreActiveTileInfo);
+  byId('active-tile-status').addEventListener('focusout', event => {
+    if (!event.currentTarget.contains(event.relatedTarget)) requestAnimationFrame(restoreActiveTileInfo);
+  });
 
   byId('language-select').addEventListener('change', event => {
     I18n.choose(event.target.value);

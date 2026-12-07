@@ -313,6 +313,33 @@ select {
 }
 .statusbar p { margin: 0; }
 #tool-hint { flex: 1 1 14rem; }
+.active-tile-status {
+  position: relative; display: inline-flex; align-items: center; gap: .35rem;
+  max-width: 14rem; min-height: 28px; padding: 0 .4rem; border-radius: 6px; color: var(--ink);
+}
+.active-tile-status:hover { background: var(--active); }
+.statusbar:has(.active-tile-status:hover), .statusbar:has(.active-tile-status:focus-within) { z-index: 4; }
+.active-tile-swatch { display: inline-flex; flex: none; }
+.active-tile-swatch .tile-swatch { width: 18px; height: 18px; }
+.active-tile-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.active-tile-popup { display: none; position: absolute; bottom: 100%; left: 0; z-index: 3; padding-bottom: .45rem; }
+.active-tile-status:hover:not(.dismissed) .active-tile-popup,
+.active-tile-status:focus-within:not(.dismissed) .active-tile-popup { display: block; }
+.active-tile-panel {
+  width: min(20rem, calc(100vw - 1.3rem)); max-height: min(43dvh, 21rem); overflow: auto;
+  padding: .7rem .85rem; overflow-wrap: anywhere; font-size: .85rem;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink);
+  box-shadow: 0 8px 26px #223c3029;
+}
+.active-tile-heading { display: flex; align-items: center; gap: .65rem; margin-bottom: .55rem; font-size: .95rem; }
+.active-tile-heading .tile-swatch { flex: none; width: 56px; height: 56px; }
+.active-tile-panel dl { display: grid; grid-template-columns: max-content 1fr; gap: .3rem .8rem; margin: 0; }
+.active-tile-panel dt { color: var(--muted); }
+.active-tile-panel dd { margin: 0; font-variant-numeric: tabular-nums; }
+.color-dot {
+  display: inline-block; width: .8rem; height: .8rem; margin-right: .35rem; vertical-align: -.1rem;
+  border: 1px solid var(--line); border-radius: 50%;
+}
 .draw-angle { display: flex; align-items: center; gap: .4rem; font-size: .875rem; font-weight: 600; }
 .draw-angle .number-field { width: 4.8rem; min-height: 34px; }
 #work-count, #inventory-count { font-variant-numeric: tabular-nums; }
@@ -513,6 +540,7 @@ dialog form > p { margin: 0; color: var(--muted); }
   .library-expanded .tile-list { max-height: 55vh; overflow: auto; }
   .statusbar { column-gap: .55rem; }
   #tool-hint { flex-basis: 100%; order: 1; }
+  .active-tile-status { max-width: 10rem; }
 }
 @media (max-width: 500px) {
   .app-header .brand { flex: 1 0 100%; }
