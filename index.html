@@ -6,12 +6,12 @@
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fcfdfa">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#242a26">
   <title>Mosaic Planner</title>
-  <link rel="stylesheet" href="styles.css?v=25">
-  <script defer src="i18n.js?v=25"></script>
+  <link rel="stylesheet" href="styles.css?v=26">
+  <script defer src="i18n.js?v=26"></script>
   <script defer src="geometry.js?v=29"></script>
   <script defer src="board-renderer.js?v=11"></script>
   <script defer src="project-storage.js?v=1"></script>
-  <script defer src="editor.js?v=30"></script>
+  <script defer src="editor.js?v=31"></script>
 </head>
 <body inert>
   <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -283,6 +283,13 @@
     </aside>
 
     <footer class="statusbar">
+      <div id="active-tile-status" class="active-tile-status" role="group" tabindex="0" aria-describedby="active-tile-info" hidden>
+        <span id="active-tile-swatch" class="active-tile-swatch"></span>
+        <span id="active-tile-name" class="active-tile-name"></span>
+        <div class="active-tile-popup">
+          <div id="active-tile-info" class="active-tile-panel" role="tooltip"></div>
+        </div>
+      </div>
       <p id="work-count"></p>
       <p id="tool-hint"></p>
       <p class="save-status" id="save-status"></p>
