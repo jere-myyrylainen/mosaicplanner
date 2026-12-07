@@ -1,0 +1,29 @@
+name: Pull request preview
+
+# Publishes each pull request to pr-preview/pr-<number>/ on the gh-pages branch
+# and removes it when the pull request closes. Pull requests from forks cannot
+# write to the repository, so they get no preview.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: rossjrw/pr-preview-action@v1
+        with:
+          source-dir: .
+          umbrella-dir: pr-preview

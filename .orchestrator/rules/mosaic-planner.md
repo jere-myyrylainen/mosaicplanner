@@ -4,7 +4,7 @@ These rules come from `AGENTS.md`, which stays the source of truth. If the two d
 
 ## Workflow
 - Branch every change, including docs, from the latest `origin/main`.
-- After verifying, commit, push and open a pull request targeting `main`, and include the PR link in the handoff. Write the PR description to follow `.github/pull_request_template.md` (Summary, Changes, Verification, Not verified). The requester approves and merges it, and GitHub Pages publishes it.
+- After verifying, commit, push and open a pull request targeting `main`, and include the PR link in the handoff. Write the PR description to follow `.github/pull_request_template.md` (Summary, Changes, Verification, Not verified). The requester approves and merges it, and the Pages workflow publishes `main`. Each pull request from this repository also gets a preview under `pr-preview/pr-<number>/` on the Pages site; previews share autosave with the live app, so open them in a private window or a separate browser profile.
 
 ## Before changing code
 - Read the feature guide(s) in `docs/agents/` for the area you are touching (see the table in `AGENTS.md`). Update the guide when a change affects behaviour, saved data or compatibility.
