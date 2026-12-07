@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="fi" class="editor-page">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fcfdfa">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#242a26">
+  <title>Mosaic Planner</title>
+  <link rel="stylesheet" href="styles.css?v=25">
+  <script defer src="i18n.js?v=24"></script>
+  <script defer src="geometry.js?v=28"></script>
+  <script defer src="board-renderer.js?v=11"></script>
+  <script defer src="project-storage.js?v=1"></script>
+  <script defer src="editor.js?v=29"></script>
+</head>
+<body inert>
+  <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-mosaic" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="i-rectangle" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14"/></symbol>
+    <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></symbol>
+    <symbol id="i-ellipse" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="6"/></symbol>
+    <symbol id="i-rounded" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="4"/></symbol>
+    <symbol id="i-pointer" viewBox="0 0 24 24"><path d="m5 3 14 10-7 1-3 6L5 3Z"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="m4 16-1 5 5-1L20 8l-4-4L4 16Zm10-10 4 4M14 21h7"/></symbol>
+    <symbol id="i-line" viewBox="0 0 24 24"><path d="M7.5 16.5l9-9"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/></symbol>
+    <symbol id="i-shape" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3 2"/></symbol>
+    <symbol id="i-fill" viewBox="0 0 24 24"><path d="m4 12 7-7 7 7-7 7-7-7Zm3-9 4 4m-7 5h14m2 3s-2 2.5-2 4a2 2 0 0 0 4 0c0-1.5-2-4-2-4Z"/></symbol>
+    <symbol id="i-split" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="m8.1 8.1 11.9 12M8.1 15.9 20 4"/></symbol>
+    <symbol id="i-eraser" viewBox="0 0 24 24"><path d="m4 14 9-9a2 2 0 0 1 3 0l4 4a2 2 0 0 1 0 3l-7 7H8l-4-4a1 1 0 0 1 0-1Zm5-5 8 8m-4 2h8"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 12V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v6a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.5l-4-5a1.5 1.5 0 0 1 2-2.2l2 1.7Z"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7 4 12l5 5m-5-5h11a5 5 0 0 1 5 5v1"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 7 5 5-5 5m5-5H9a5 5 0 0 0-5 5v1"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M15 4H6a2 2 0 0 0-2 2v9"/></symbol>
+    <symbol id="i-paste" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3m-6 8h6m-3-3v6"/></symbol>
+    <symbol id="i-mirror-x" viewBox="0 0 24 24"><path d="M12 2v3m0 3v3m0 3v3m0 3v2M9 7l-6 10h6zm6 0 6 10h-6z"/></symbol>
+    <symbol id="i-mirror-y" viewBox="0 0 24 24"><path d="M2 12h3m3 0h3m3 0h3m3 0h2M7 9l10-6v6zm0 6 10 6v-6z"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 6m-2-6V5m0 6h6"/></symbol>
+    <symbol id="i-delete" viewBox="0 0 24 24"><path d="M4 6h16M9 6V4h6v2m3 0-1 14H7L6 6m4 4v6m4-6v6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-6 6M10 19H5v-5m0 5 6-6"/></symbol>
+    <symbol id="i-collapse" viewBox="0 0 24 24"><path d="M19 5l-6 6m0-5v5h5M5 19l6-6m-5 0h5v5"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 19V5h7l2 2h9v12H3Z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4m-12 5v4h16v-4"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="m4 16-1 5 5-1L20 8l-4-4L4 16Zm10-10 4 4"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 12h16M12 4v16"/></symbol>
+    <symbol id="i-worktable" viewBox="0 0 24 24"><path d="M3 8h18v4H3zm3 4v7m12-7v7"/></symbol>
+    <symbol id="i-guides" viewBox="0 0 24 24"><path d="m4 16 12-12 4 4L8 20zm6-6 2 2m1-5 2 2m-8 4 2 2"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m4 17 5-4 3 3 2-2m3-4v6m-3-3h6"/></symbol>
+    <symbol id="i-magnet" viewBox="0 0 24 24"><path d="M4 11a8 8 0 0 1 16 0v8h-5v-8a3 3 0 0 0-6 0v8H4zm0 4h5m6 0h5"/></symbol>
+    <symbol id="i-inventory" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" stroke-width="2"/></symbol>
+  </svg>
+
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-mark"><svg class="icon"><use href="#i-mosaic"/></svg></span>
+      <h1>Mosaic Planner</h1>
+    </div>
+    <nav class="menu-bar" data-aria-label="editorMenus">
+      <details class="app-menu">
+        <summary class="button quiet"><span data-text="fileMenu"></span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+        <div class="menu-panel">
+          <button type="button" id="new-project" class="button quiet"><svg class="icon"><use href="#i-plus"/></svg><span data-text="newProject"></span></button>
+          <button type="button" id="open-project" class="button quiet"><svg class="icon"><use href="#i-folder"/></svg><span data-text="openProject"></span></button>
+          <button type="button" id="save-project" class="button quiet"><svg class="icon"><use href="#i-download"/></svg><span data-text="saveProject"></span></button>
+          <input type="file" id="import-file" accept=".json,application/json" hidden>
+        </div>
+      </details>
+      <details class="app-menu">
+        <summary class="button quiet"><span data-text="projectMenu"></span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+        <div class="menu-panel">
+          <button type="button" id="edit-board" class="button quiet"><svg class="icon" aria-hidden="true"><use href="#i-rectangle"/></svg><span data-text="boardSettings"></span></button>
+          <button type="button" id="edit-grid" class="button quiet"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span data-text="gridSettings"></span></button>
+        </div>
+      </details>
+      <details class="app-menu">
+        <summary class="button quiet"><span data-text="viewMenu"></span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+        <div class="menu-panel">
+          <label class="check-field"><input type="checkbox" id="guides-visible"><span data-text="showGuides"></span></label>
+        </div>
+      </details>
+    </nav>
+    <div class="project-name">
+      <input id="project-name" type="text" data-aria-label="projectName" maxlength="80" autocomplete="off" spellcheck="false">
+      <svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>
+    </div>
+    <select id="language-select" class="language-select" data-aria-label="language" data-title="language">
+      <option value="fi" lang="fi">Suomi</option>
+      <option value="en" lang="en">English</option>
+    </select>
+  </header>
+
+  <main class="editor">
+    <aside class="tool-rail" data-aria-label="tools">
+      <button type="button" class="icon-button tool" data-tool="select" data-title="selectTitle" data-aria-label="selectLabel" aria-keyshortcuts="V Escape"><svg class="icon"><use href="#i-pointer"/></svg></button>
+      <button type="button" class="icon-button tool" data-tool="draw" data-title="drawTitle" data-aria-label="drawLabel"><svg class="icon"><use href="#i-pencil"/></svg></button>
+      <div class="tool-family">
+        <button type="button" class="icon-button tool" data-tool="line" data-title="lineTitle" data-aria-label="line"><svg class="icon"><use href="#i-line"/></svg></button>
+        <button type="button" id="shape-tool" class="icon-button tool" data-tool="shape" data-title="shapeTitle" data-aria-label="shapeLabel" aria-controls="shape-tools" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-shape"/></svg></button>
+        <div id="shape-tools" class="subtool-rail" hidden role="group" data-aria-label="outlineShape">
+          <button type="button" class="icon-button tool" data-outline-shape="rectangle" data-title="rectangle" data-aria-label="rectangle" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-rectangle"/></svg></button>
+          <button type="button" class="icon-button tool" data-outline-shape="ellipse" data-title="ellipse" data-aria-label="ellipse" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-ellipse"/></svg></button>
+        </div>
+      </div>
+      <button type="button" class="icon-button tool" data-tool="fill" data-title="fillTitle" data-aria-label="fillLabel"><svg class="icon"><use href="#i-fill"/></svg></button>
+      <button type="button" class="icon-button tool" data-tool="split" data-title="splitTitle" data-aria-label="split" aria-keyshortcuts="X"><svg class="icon" aria-hidden="true"><use href="#i-split"/></svg></button>
+      <div class="tool-family">
+        <button type="button" class="icon-button tool" data-tool="erase" data-title="eraseTitle" data-aria-label="erase" aria-keyshortcuts="E"><svg class="icon"><use href="#i-eraser"/></svg></button>
+        <div class="tool-separator" aria-hidden="true"></div>
+        <button type="button" id="guide-tool" class="icon-button tool" data-title="guides" data-aria-label="guides" aria-pressed="false" aria-controls="guide-tools" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-guides"/></svg></button>
+        <div id="guide-tools" class="subtool-rail guide-tools" hidden role="group" data-aria-label="guides">
+          <button type="button" class="icon-button tool" data-tool="guideLine" data-title="guideLine" data-aria-label="guideLine"><svg class="icon" aria-hidden="true"><use href="#i-line"/></svg></button>
+          <button type="button" class="icon-button tool" data-tool="guideSquare" data-title="guideSquare" data-aria-label="guideSquare"><svg class="icon" aria-hidden="true"><use href="#i-shape"/></svg></button>
+          <button type="button" class="icon-button tool" data-tool="guideCircle" data-title="guideCircle" data-aria-label="guideCircle"><svg class="icon" aria-hidden="true"><use href="#i-circle"/></svg></button>
+          <button type="button" class="icon-button tool" data-tool="guideErase" data-title="guideErase" data-aria-label="guideErase"><svg class="icon" aria-hidden="true"><use href="#i-delete"/></svg></button>
+        </div>
+      </div>
+      <button type="button" id="add-reference" class="icon-button" data-title="addReferenceTitle" data-aria-label="addReference"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg></button>
+      <input type="file" id="reference-file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple hidden>
+      <div class="tool-separator" aria-hidden="true"></div>
+      <button type="button" class="icon-button tool" data-tool="pan" data-title="panTitle" data-aria-label="pan"><svg class="icon"><use href="#i-hand"/></svg></button>
+    </aside>
+
+    <section class="workspace" data-aria-label="workspace">
+      <div class="toolbar">
+        <span class="tool-name" id="tool-name" aria-live="polite"></span>
+        <div id="draw-rotation" class="button-group" hidden>
+          <label class="draw-angle">
+            <span data-text="rotation"></span>
+            <span class="number-field"><input type="number" id="draw-angle" step="0.1" value="0" inputmode="decimal" data-aria-label="drawAngle"><span aria-hidden="true">°</span></span>
+          </label>
+          <button type="button" id="rotate-draw" class="icon-button" data-title="rotateTitle" data-aria-label="rotateLabel" aria-keyshortcuts="R"><svg class="icon"><use href="#i-rotate"/></svg></button>
+        </div>
+        <div id="mirror-tools" class="button-group" hidden role="group" data-aria-label="mirror">
+          <button type="button" id="mirror-x" class="icon-button tool" data-title="mirrorXTitle" data-aria-label="mirrorX" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-mirror-x"/></svg></button>
+          <button type="button" id="mirror-y" class="icon-button tool" data-title="mirrorYTitle" data-aria-label="mirrorY" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-mirror-y"/></svg></button>
+        </div>
+        <div id="clipboard-tools" class="button-group" hidden role="group" data-aria-label="clipboard">
+          <button type="button" id="copy-tiles" class="icon-button" data-title="copyTilesTitle" data-aria-label="copyTiles" aria-keyshortcuts="Control+C Meta+C" disabled><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
+          <button type="button" id="paste-tiles" class="icon-button tool" data-title="pasteTilesTitle" data-aria-label="pasteTiles" aria-keyshortcuts="Control+V Meta+V" aria-pressed="false" disabled><svg class="icon" aria-hidden="true"><use href="#i-paste"/></svg></button>
+        </div>
+        <button type="button" id="cancel-paste" class="button quiet" data-text="cancel" hidden></button>
+        <section class="selected-panel" id="selected-panel" hidden>
+          <div class="selection-info"><h2 id="selected-title"></h2><p id="selected-name"></p></div>
+          <div class="selected-actions">
+            <label class="field"><span id="selected-angle-label"></span><span class="number-field"><input type="number" id="selected-angle" step="1"><span>°</span></span></label>
+            <button type="button" id="rotate" class="icon-button" data-title="rotateTitle" data-aria-label="rotateLabel" aria-keyshortcuts="R"><svg class="icon"><use href="#i-rotate"/></svg></button>
+            <button type="button" id="delete-piece" class="button delete-button quiet" data-title="deleteSelection"><svg class="icon" aria-hidden="true"><use href="#i-delete"/></svg><span id="delete-piece-label"></span></button>
+          </div>
+        </section>
+        <div class="button-group history-tools" role="group" data-aria-label="history">
+          <button type="button" id="undo" class="icon-button" data-title="undoTitle" data-aria-label="undo"><svg class="icon"><use href="#i-undo"/></svg></button>
+          <button type="button" id="redo" class="icon-button" data-title="redoTitle" data-aria-label="redo"><svg class="icon"><use href="#i-redo"/></svg></button>
+        </div>
+        <button type="button" id="toggle-worktable" class="button quiet worktable-toggle" aria-controls="worktable-panel" aria-expanded="false" data-title="showWorktable" data-aria-label="showWorktable"><svg class="icon" aria-hidden="true"><use href="#i-worktable"/></svg><span data-text="worktable"></span></button>
+      </div>
+
+      <div class="stage" id="stage" data-tool="draw">
+        <svg id="canvas" class="drawing-canvas" xmlns="http://www.w3.org/2000/svg" data-aria-label="canvas" role="img">
+          <defs>
+            <pattern id="grid-pattern" patternUnits="userSpaceOnUse"><path id="grid-lines" fill="none" stroke="#59695e" stroke-opacity=".28"/></pattern>
+            <clipPath id="board-clip"></clipPath>
+          </defs>
+          <g id="board-layer"></g>
+          <g id="reference-layer" clip-path="url(#board-clip)" pointer-events="none"></g>
+          <g id="grid-layer" pointer-events="none"></g>
+          <g id="grout-layer" clip-path="url(#board-clip)" pointer-events="none" aria-hidden="true"></g>
+          <g id="piece-layer"></g>
+          <g id="guide-layer" pointer-events="none" aria-hidden="true"></g>
+          <g id="mirror-layer" pointer-events="none" aria-hidden="true"></g>
+          <g id="ruler-layer" pointer-events="none" aria-hidden="true"></g>
+          <g id="preview-layer" pointer-events="none"></g>
+          <g id="selection-layer" pointer-events="none"></g>
+        </svg>
+        <div class="zoom-controls" role="group" data-aria-label="zoomControls">
+          <button type="button" id="zoom-out" class="icon-button" data-title="zoomOut" data-aria-label="zoomOut"><svg class="icon"><use href="#i-minus"/></svg></button>
+          <output id="zoom-level" data-aria-label="zoom">100 %</output>
+          <button type="button" id="zoom-in" class="icon-button" data-title="zoomIn" data-aria-label="zoomIn"><svg class="icon"><use href="#i-plus"/></svg></button>
+          <span class="toolbar-divider" aria-hidden="true"></span>
+          <button type="button" id="zoom-fit" class="icon-button" data-title="fitView" data-aria-label="fitView"><svg class="icon"><use href="#i-fit"/></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="worktable-panel sidebar" id="worktable-panel" aria-labelledby="worktable-heading" hidden>
+      <div class="worktable-heading">
+        <h2 id="worktable-heading" data-text="worktable"></h2>
+        <div class="button-group worktable-zoom" role="group" data-aria-label="worktableZoomControls">
+          <button type="button" id="worktable-zoom-out" class="icon-button" data-title="zoomOut" data-aria-label="zoomOut"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button>
+          <output id="worktable-zoom-level" data-aria-label="zoom">100 %</output>
+          <button type="button" id="worktable-zoom-in" class="icon-button" data-title="zoomIn" data-aria-label="zoomIn"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+          <button type="button" id="worktable-zoom-fit" class="icon-button" data-title="fitView" data-aria-label="fitView"><svg class="icon" aria-hidden="true"><use href="#i-fit"/></svg></button>
+        </div>
+      </div>
+      <div class="stage worktable-stage" id="worktable-stage" data-tool="draw">
+        <svg id="worktable-canvas" class="drawing-canvas" xmlns="http://www.w3.org/2000/svg" data-aria-label="worktable" role="img">
+          <defs><clipPath id="worktable-clip"></clipPath></defs>
+          <g id="worktable-layer"></g>
+          <g id="worktable-grout-layer" clip-path="url(#worktable-clip)" pointer-events="none" aria-hidden="true"></g>
+          <g id="worktable-piece-layer"></g>
+          <g id="worktable-selection-layer" pointer-events="none" aria-hidden="true"></g>
+        </svg>
+      </div>
+    </aside>
+
+    <aside class="library sidebar" id="tile-library" data-aria-label="sidePanels">
+      <div class="dock-tabs" role="group" data-aria-label="sidePanels">
+        <button type="button" class="button quiet" id="tiles-tab" data-dock-panel="tiles" aria-controls="library-panel" aria-pressed="true" data-text="libraryTab"></button>
+        <button type="button" class="button quiet" id="references-tab" data-dock-panel="references" aria-controls="reference-panel" aria-pressed="false" data-text="references"></button>
+      </div>
+      <section class="panel library-panel" id="library-panel" data-aria-label="tileLibrary">
+        <div class="panel-heading library-heading">
+          <h2 data-text="tileLibrary"></h2>
+          <button type="button" id="expand-library" class="icon-button" tabindex="0" aria-expanded="false" aria-controls="library-content"
+            data-title="expandLibrary" data-aria-label="expandLibrary"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
+        </div>
+        <div id="library-content" class="library-content">
+          <button type="button" id="add-tile-text" class="button add-tile-text"><svg class="icon"><use href="#i-plus"/></svg><span data-text="addTile"></span></button>
+          <details class="library-tools" id="library-tools">
+            <summary id="library-tools-summary">
+              <span data-text="sortFilter"></span>
+              <span id="library-filter-count" class="filter-count" hidden></span>
+            </summary>
+            <div class="library-filters">
+              <label class="field"><span data-text="sortOrder"></span><select id="library-sort">
+                <option value="added" data-text="addedOrder"></option>
+                <option value="name-asc" data-text="nameAscending"></option>
+                <option value="name-desc" data-text="nameDescending"></option>
+              </select></label>
+              <label class="field"><span data-text="size"></span><select id="library-size"><option value="" data-text="allSizes"></option></select></label>
+              <label class="field"><span data-text="color"></span><select id="library-color"><option value="" data-text="allColors"></option></select></label>
+              <fieldset>
+                <legend data-text="tags"></legend>
+                <div id="library-tags" class="filter-chips tag-cloud"></div>
+                <p id="library-no-tags" class="library-note" data-text="noTags"></p>
+              </fieldset>
+              <button type="button" id="clear-library-filters" class="button quiet clear-filters" hidden data-text="clearFilters"></button>
+            </div>
+          </details>
+          <p id="library-result" class="library-note" role="status" hidden></p>
+          <p id="hidden-drawing-tile" class="library-note" hidden></p>
+          <ul id="tile-list" class="tile-list" data-aria-label="tileTypes"></ul>
+          <p id="empty-library" class="empty-library" hidden data-text="emptyLibrary"></p>
+        </div>
+        <section id="library-tile-details" class="library-tile-details" hidden data-aria-label="selectedTileType"></section>
+        <section id="tile-grout-settings" class="seam-settings" aria-labelledby="tile-grout-heading" hidden>
+          <h3 id="tile-grout-heading"></h3>
+          <div class="fields-row">
+            <label class="field"><span data-text="seamWidth"></span><span class="number-field"><input type="number" id="tile-seam-width" min="0" max="100" step="any"><span>mm</span></span></label>
+            <label class="field"><span data-text="seamColor"></span><input type="color" id="tile-seam-color"></label>
+          </div>
+          <button type="button" id="reset-tile-seam" class="button quiet" data-text="resetTileSeam" hidden></button>
+        </section>
+      </section>
+      <section class="panel reference-panel" id="reference-panel" data-aria-label="references" hidden>
+        <h2 data-text="references"></h2>
+        <p class="library-note" id="empty-references" data-text="emptyReferences"></p>
+        <div id="reference-controls" class="panel-fields" hidden>
+          <label class="field"><span data-text="image"></span><select id="reference-select"></select></label>
+          <label class="field"><span data-text="imageWidth"></span><span class="number-field">
+            <input type="number" id="reference-width" min="0.1" step="any"><span>mm</span>
+          </span></label>
+          <div class="field">
+            <div class="reference-opacity-label">
+              <label for="reference-opacity" data-text="opacity"></label><output id="reference-opacity-value" for="reference-opacity"></output>
+            </div>
+            <input type="range" id="reference-opacity" min="0" max="100" step="1">
+          </div>
+          <label class="check-field"><input type="checkbox" id="reference-visible"><span data-text="showImage"></span></label>
+          <div class="reference-actions">
+            <button type="button" data-tool="reference" class="button tool quiet" data-title="moveImageTitle" data-text="moveImage"></button>
+            <button type="button" id="fit-reference" class="button quiet" data-text="fitImage"></button>
+            <button type="button" id="remove-reference" class="button quiet delete-button">
+              <svg class="icon" aria-hidden="true"><use href="#i-delete"/></svg><span data-text="removeReference"></span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <footer class="statusbar">
+      <p id="work-count"></p>
+      <p id="tool-hint"></p>
+      <p class="save-status" id="save-status"></p>
+      <div class="status-actions">
+        <details id="snap-settings" class="status-popover">
+          <summary id="snap-summary" class="icon-button" data-title="snapping" data-aria-label="snapping"><svg class="icon" aria-hidden="true"><use href="#i-magnet"/></svg></summary>
+          <div class="inventory-panel snap-panel" role="group" data-aria-label="snapping">
+            <label class="check-field"><input type="checkbox" id="grid-snap"><span data-text="snapToGuides"></span></label>
+            <label class="check-field"><input type="checkbox" id="tile-snap"><span data-text="snapToTiles"></span></label>
+          </div>
+        </details>
+        <details id="piece-inventory" class="status-popover">
+          <summary id="inventory-summary" class="icon-button" data-title="tileInventory" data-aria-label="tileInventory">
+            <svg class="icon" aria-hidden="true"><use href="#i-inventory"/></svg><span id="inventory-count">0</span>
+          </summary>
+          <div class="inventory-panel">
+            <p id="empty-inventory" hidden data-text="emptyInventory"></p>
+            <table id="inventory-table" data-aria-label="inventoryTable">
+              <thead><tr><th scope="col" data-text="tileType"></th><th scope="col" data-text="quantity"></th></tr></thead>
+              <tbody id="inventory-rows"></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+    </footer>
+  </main>
+
+  <p id="feedback" class="feedback" role="status" hidden></p>
+
+  <dialog id="board-dialog" aria-labelledby="board-dialog-title">
+    <form id="board-form">
+      <h2 id="board-dialog-title"></h2>
+      <p id="new-project-description" data-text="startProjectDescription" hidden></p>
+      <label class="field" id="new-project-name-field" hidden><span data-text="projectName"></span><input type="text" id="new-project-name" maxlength="80" autocomplete="off" spellcheck="false"></label>
+      <label class="field"><span data-text="shape"></span><select id="board-shape">
+        <option value="rectangle" data-text="rectangle"></option>
+        <option value="circle" data-text="circle"></option>
+        <option value="rounded" data-text="roundedRectangle"></option>
+      </select></label>
+      <div class="fields-row">
+        <label class="field"><span id="board-width-label"></span><span class="number-field"><input type="number" id="board-width" min="1" max="10000" step="any" required><span>mm</span></span></label>
+        <label class="field" id="board-height-field"><span data-text="height"></span><span class="number-field"><input type="number" id="board-height" min="1" max="10000" step="any" required><span>mm</span></span></label>
+      </div>
+      <label class="field" id="board-radius-field" hidden><span data-text="cornerRadius"></span><span class="number-field"><input type="number" id="board-radius" min="0" max="5000" step="any" required><span>mm</span></span></label>
+      <fieldset class="board-grout-settings">
+        <legend data-text="defaultGrout"></legend>
+        <div class="fields-row">
+          <label class="field"><span data-text="seamWidth"></span><span class="number-field"><input type="number" id="seam-width" min="0" max="100" step="any" required><span>mm</span></span></label>
+          <label class="field"><span data-text="seamColor"></span><input type="color" id="seam-color"></label>
+        </div>
+      </fieldset>
+      <p class="dialog-error" id="board-error" role="alert" hidden data-text="boardChangeBlocked"></p>
+      <div class="dialog-actions">
+        <button type="button" class="button quiet" data-close-dialog data-text="cancel"></button>
+        <button type="submit" class="button primary" id="save-board"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="grid-dialog" aria-labelledby="grid-dialog-title">
+    <form id="grid-form">
+      <h2 id="grid-dialog-title" data-text="gridSettings"></h2>
+      <label class="check-field"><input type="checkbox" id="grid-visible"><span data-text="showGrid"></span></label>
+      <label class="field"><span data-text="gridSize"></span><span class="number-field"><input type="number" id="grid-size" min="0.5" max="1000" step="any" required><span>mm</span></span></label>
+      <label class="field"><span data-text="gridWeight"></span><span class="number-field"><input type="number" id="grid-weight" min="0.1" max="10" step="any" required><span>mm</span></span></label>
+      <div class="fields-row">
+        <label class="field"><span data-text="gridOffsetX"></span><span class="number-field"><input type="number" id="grid-offset-x" step="any" required><span>mm</span></span></label>
+        <label class="field"><span data-text="gridOffsetY"></span><span class="number-field"><input type="number" id="grid-offset-y" step="any" required><span>mm</span></span></label>
+      </div>
+      <button type="button" class="button quiet move-grid-button" id="move-grid" data-text="moveGrid"></button>
+      <div class="dialog-actions">
+        <button type="button" class="button quiet" data-close-dialog data-text="cancel"></button>
+        <button type="submit" class="button primary" id="save-grid" data-text="applySettings"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="tile-dialog" aria-labelledby="tile-dialog-title">
+    <form id="tile-form">
+      <div class="dialog-heading">
+        <h2 id="tile-dialog-title"></h2>
+        <button type="button" class="icon-button" id="close-dialog" data-aria-label="close"><svg class="icon"><use href="#i-close"/></svg></button>
+      </div>
+      <label class="field"><span data-text="name"></span><input type="text" id="tile-name" maxlength="60" required autofocus data-placeholder="tileNameExample"></label>
+      <div class="fields-row">
+        <label class="field"><span data-text="shape"></span><select id="tile-shape">
+          <option value="rectangle" data-text="rectangle"></option>
+          <option value="circle" data-text="circle"></option>
+          <option value="triangle" data-text="triangle"></option>
+          <option value="diamond" data-text="diamond"></option>
+          <option value="oval" data-text="oval"></option>
+          <option value="leaf" data-text="leaf"></option>
+        </select></label>
+        <label class="field"><span data-text="color"></span><input type="color" id="tile-color" value="#347e73"></label>
+      </div>
+      <div class="fields-row tile-dimensions">
+        <label class="field"><span id="tile-width-label"></span><span id="tile-base-label" data-text="baseLength" hidden></span><span class="number-field"><input type="number" id="tile-width" min="0.5" max="10000" step="0.1" required><span>mm</span></span></label>
+        <label class="field" id="tile-height-field"><span data-text="height"></span><span class="number-field"><input type="number" id="tile-height" min="0.5" max="10000" step="0.1" required><span>mm</span></span></label>
+        <label class="field" id="tile-apex-angle-field" hidden><span data-text="apexAngle"></span><span class="number-field"><input type="number" id="tile-apex-angle" min="0" max="180" step="any" disabled><span>°</span></span></label>
+      </div>
+      <div class="field">
+        <label for="tile-tags" data-text="tags"></label>
+        <input type="text" id="tile-tags" maxlength="480" aria-describedby="tile-tags-hint" data-placeholder="tagsExample">
+        <span class="field-hint" id="tile-tags-hint" data-text="tagsHint"></span>
+      </div>
+      <p class="dialog-error" id="tile-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" id="cancel-tile" class="button quiet" data-text="cancel"></button>
+        <button type="submit" class="button primary" data-text="saveTile"></button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
